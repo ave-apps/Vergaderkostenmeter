@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vergaderkostenmeter</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+:root {
+  --bg:       #f7f5f0;
+  --surface:  #ffffff;
+  --card:     #fdfcf9;
+  --border:   #e2ddd6;
+  --accent:   #c84b2f;
+  --accent2:  #2f6bc8;
+  --green:    #2a7a4b;
+  --orange:   #d4780a;
+  --muted:    #9a9088;
+  --text:     #1a1714;
+  --mono:     'DM Mono', monospace;
+  --sans:     'DM Sans', sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  min-height: 100vh;
+  padding: 28px 18px 60px;
+}
+
+.wrap { max-width: 860px; margin: 0 auto; }
+
+header {
+  margin-bottom: 28px;
+  padding-bottom: 18px;
+  border-bottom: 2px solid var(--text);
+}
+header h1 {
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.5px;
+}
+header p {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+  font-family: var(--mono);
+}
+
+/* ── Teller bovenaan ── */
+.teller-bar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+.teller-blok {
+  flex: 1;
+  min-width: 160px;
+  background: var(--text);
+  color: #f7f5f0;
+  border-radius: 6px;
+  padding: 14px 18px;
+  position: relative;
+  overflow: hidden;
+}
+.teller-blok.geld { background: var(--accent); }
+.teller-blok.tijd { background: var(--accent2); }
+.teller-blok .tb-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  opacity: .7;
+  margin-bottom: 4px;
+}
+.teller-blok .tb-val {
+  font-family: var(--mono);
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -1px;
+  line-height: 1;
+}
+.teller-blok .tb-sub {
+  font-size: 11px;
+  opacity: .65;
+  margin-top: 3px;
+  font-family: var(--mono);
+}
+
+/* Uitloop fade */
+.uitloop-blok {
+  flex: 1; min-width: 160px;
+  background: var(--orange);
+  color: #fff;
+  border-radius: 6px;
+  padding: 14px 18px;
+  transition: opacity .5s ease;
+}
+.uitloop-blok.verborgen { opacity: 0; pointer-events: none; }
+
+/* ── Secties ── */
+.sectie {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.sectie-titel {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--muted);
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sectie-titel::before {
+  content: '';
+  width: 8px; height: 8px;
+  background: var(--text);
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* ── Deelnemers ── */
+.deelnemer-rij {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  margin-bottom: 6px;
+}
+.deelnemer-rij input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--accent); flex-shrink:0; }
+.deelnemer-naam { flex: 1; font-size: 13px; font-weight: 500; }
+.deelnemer-functie { font-size: 11px; color: var(--muted); font-family: var(--mono); min-width: 80px; }
+.deelnemer-tarief {
+  width: 72px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 4px 6px;
+  text-align: right;
+  outline: none;
+  color: var(--text);
+}
+.deelnemer-tarief:focus { border-color: var(--accent); }
+.tarief-eenheid { font-size: 10px; color: var(--muted); font-family: var(--mono); }
+
+.nieuwe-deelnemer-row {
+  display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap;
+}
+.nieuwe-deelnemer-row input[type=text], .nieuwe-deelnemer-row input[type=number] {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 5px; color: var(--text); font-family: var(--sans);
+  font-size: 13px; padding: 7px 10px; outline: none; transition: border-color .12s;
+}
+.nieuwe-deelnemer-row input[type=text] { flex: 1; min-width: 120px; }
+.nieuwe-deelnemer-row input[type=number] { width: 90px; }
+.nieuwe-deelnemer-row input:focus { border-color: var(--accent); }
+
+/* ── Agendapunten ── */
+.agenda-punt {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin-bottom: 10px;
+  overflow: hidden;
+  transition: box-shadow .15s;
+}
+.agenda-punt.actief { box-shadow: 0 0 0 2px var(--accent); border-color: var(--accent); }
+.agenda-punt.klaar  { opacity: .6; }
+.agenda-punt.vervallen { opacity: .35; text-decoration: line-through; }
+
+.ap-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--card);
+  cursor: pointer;
+  flex-wrap: wrap;
+}
+.ap-nr {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  min-width: 22px;
+}
+.ap-titel-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  min-width: 100px;
+}
+.ap-gepland {
+  display: flex; align-items: center; gap: 4px;
+}
+.ap-gepland input {
+  width: 52px;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 4px; font-family: var(--mono); font-size: 11px;
+  padding: 3px 5px; text-align: right; outline: none; color: var(--text);
+}
+.ap-gepland input:focus { border-color: var(--accent2); }
+.ap-gepland span { font-size: 10px; color: var(--muted); font-family: var(--mono); }
+
+.ap-timer {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 52px;
+  text-align: right;
+}
+.ap-timer.over { color: var(--accent); }
+.ap-timer.ok   { color: var(--green); }
+
+.ap-kosten {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--accent);
+  min-width: 70px;
+  text-align: right;
+}
+
+.ap-knoppen { display: flex; gap: 5px; }
+
+.ap-body {
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+/* Deelnemers per agendapunt */
+.ap-deelnemers {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;
+}
+.ap-deelnemer-chip {
+  display: flex; align-items: center; gap: 5px;
+  padding: 4px 8px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 20px;
+  font-size: 11px; cursor: pointer; transition: all .11s; user-select: none;
+}
+.ap-deelnemer-chip.aan {
+  background: var(--text); color: #f7f5f0; border-color: var(--text);
+}
+.ap-deelnemer-chip .chip-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--muted); flex-shrink: 0;
+}
+.ap-deelnemer-chip.aan .chip-dot { background: var(--accent); }
+
+/* Knoppen */
+.btn {
+  background: var(--text); color: #f7f5f0; border: none;
+  border-radius: 4px; padding: 6px 12px; font-family: var(--mono);
+  font-size: 11px; font-weight: 500; cursor: pointer;
+  transition: opacity .12s; text-transform: uppercase; letter-spacing: .5px;
+  white-space: nowrap;
+}
+.btn:hover { opacity: .8; }
+.btn-sm { padding: 4px 9px; font-size: 10px; }
+.btn-groen { background: var(--green); }
+.btn-rood  { background: var(--accent); }
+.btn-blauw { background: var(--accent2); }
+.btn-ghost {
+  background: transparent; border: 1px solid var(--border);
+  color: var(--muted);
+}
+.btn-ghost:hover { border-color: var(--text); color: var(--text); }
+.btn-oranje { background: var(--orange); }
+
+/* ── Voorzitterstool ── */
+.voorzitter {
+  background: var(--text);
+  color: #f7f5f0;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.voorzitter .sectie-titel { color: rgba(247,245,240,.5); }
+.voorzitter .sectie-titel::before { background: var(--accent); }
+
+.vz-rijen { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.vz-rij {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px;
+  background: rgba(255,255,255,.06);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 5px;
+  font-size: 12px;
+}
+.vz-rij .vz-naam { flex: 1; font-weight: 500; }
+.vz-rij .vz-gepland { font-family: var(--mono); font-size: 11px; color: rgba(247,245,240,.5); }
+.vz-rij .vz-werkelijk { font-family: var(--mono); font-size: 11px; }
+.vz-rij .vz-werkelijk.over { color: #ff9980; }
+.vz-rij .vz-werkelijk.ok { color: #7fffc4; }
+.vz-rij .vz-acties { display: flex; gap: 5px; }
+
+.vz-prognose {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: rgba(255,255,255,.06);
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.vz-prognose .prog-label { color: rgba(247,245,240,.5); font-size: 10px; text-transform: uppercase; letter-spacing: 1px; }
+
+/* Inloop */
+.inloop-sectie {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.inloop-klok {
+  font-family: var(--mono);
+  font-size: 32px;
+  font-weight: 500;
+  letter-spacing: -1px;
+  color: var(--text);
+}
+.inloop-klok.actief { color: var(--accent2); }
+
+.status-badge {
+  font-family: var(--mono); font-size: 10px; text-transform: uppercase;
+  letter-spacing: 1px; padding: 4px 9px; border-radius: 3px;
+}
+.status-badge.wacht   { background: var(--border); color: var(--muted); }
+.status-badge.inloop  { background: #fff3cd; color: var(--orange); }
+.status-badge.bezig   { background: #d4edda; color: var(--green); }
+.status-badge.klaar   { background: #f8d7da; color: var(--accent); }
+
+input[type=time] {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 5px; color: var(--text); font-family: var(--mono);
+  font-size: 14px; padding: 7px 10px; outline: none;
+}
+input[type=time]:focus { border-color: var(--accent2); }
+
+/* Groep aanvinken */
+.groep-knoppen { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+
+#notif {
+  position: fixed; bottom: 16px; right: 16px;
+  background: var(--text); color: #f7f5f0;
+  font-family: var(--mono); font-size: 11px; font-weight: 500;
+  padding: 9px 15px; border-radius: 5px;
+  opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 99;
+}
+#notif.show { opacity: 1; }
+
+.add-agenda-row { display: flex; gap: 8px; margin-top: 10px; }
+.add-agenda-row input {
+  flex: 1; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 5px; color: var(--text); font-family: var(--sans);
+  font-size: 13px; padding: 7px 10px; outline: none;
+}
+.add-agenda-row input:focus { border-color: var(--accent); }
+
+.sep { height: 1px; background: var(--border); margin: 10px 0; }
+
+select.fs {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 5px; color: var(--text); font-family: var(--sans);
+  font-size: 12px; padding: 5px 8px; outline: none;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Vergaderkostenmeter</h1>
+  <p>Tijd · Geld · Voorzitterstool</p>
+</header>
+
+<!-- ── Tellers ── -->
+<div class="teller-bar">
+  <div class="teller-blok tijd">
+    <div class="tb-label">Verstreken tijd</div>
+    <div class="tb-val" id="teller-tijd">00:00:00</div>
+    <div class="tb-sub" id="teller-tijd-sub">vergadering nog niet gestart</div>
+  </div>
+  <div class="teller-blok geld">
+    <div class="tb-label">Kosten tot nu toe</div>
+    <div class="tb-val" id="teller-geld">€ 0,00</div>
+    <div class="tb-sub" id="teller-geld-sub">0 deelnemers actief</div>
+  </div>
+  <div class="uitloop-blok verborgen" id="uitloop-blok">
+    <div class="tb-label">Uitloop</div>
+    <div class="tb-val" id="teller-uitloop">+00:00</div>
+    <div class="tb-sub" id="teller-uitloop-euro">+ € 0,00</div>
+  </div>
+</div>
+
+<!-- ── Inloop ── -->
+<div class="sectie">
+  <div class="sectie-titel">Inloop & start</div>
+  <div class="inloop-sectie">
+    <div>
+      <label style="font-size:11px;color:var(--muted);font-family:var(--mono);display:block;margin-bottom:3px;">START INLOOP</label>
+      <input type="time" id="inloop-tijd" value="09:00">
+    </div>
+    <div>
+      <label style="font-size:11px;color:var(--muted);font-family:var(--mono);display:block;margin-bottom:3px;">OVERKOEPELENDE KLOK</label>
+      <div class="inloop-klok" id="inloop-klok">--:--:--</div>
+    </div>
+    <span class="status-badge wacht" id="status-badge">Wacht</span>
+    <button class="btn btn-blauw" onclick="startInloop()">▶ Start inloop</button>
+    <button class="btn btn-ghost" onclick="resetAlles()">↺ Reset</button>
+  </div>
+</div>
+
+<!-- ── Deelnemers ── -->
+<div class="sectie">
+  <div class="sectie-titel">Deelnemers</div>
+  <div class="groep-knoppen">
+    <button class="btn btn-sm btn-ghost" onclick="alleAanvinken(true)">Allen aanvinken</button>
+    <button class="btn btn-sm btn-ghost" onclick="alleAanvinken(false)">Allen uitvinken</button>
+  </div>
+  <div id="deelnemers-lijst"></div>
+  <div class="nieuwe-deelnemer-row">
+    <input type="text" id="nieuw-naam" placeholder="Naam">
+    <input type="text" id="nieuw-functie" placeholder="Functie" style="flex:0.6;min-width:90px;">
+    <input type="number" id="nieuw-tarief" placeholder="€/uur" min="0" step="0.50" style="width:85px;">
+    <button class="btn btn-sm" onclick="voegDeelnemerToe()">+ Toevoegen</button>
+  </div>
+</div>
+
+<!-- ── Agenda ── -->
+<div class="sectie">
+  <div class="sectie-titel">Agenda</div>
+  <div id="agenda-lijst"></div>
+  <div class="add-agenda-row">
+    <input type="text" id="nieuw-punt" placeholder="Nieuw agendapunt...">
+    <button class="btn btn-sm" onclick="voegAgendaPuntToe()">+ Toevoegen</button>
+  </div>
+</div>
+
+<!-- ── Voorzitterstool ── -->
+<div class="voorzitter">
+  <div class="sectie-titel">Voorzitterstool</div>
+  <div class="vz-rijen" id="vz-rijen"></div>
+  <div class="vz-prognose" id="vz-prognose"></div>
+</div>
+
+</div>
+<div id="notif"></div>
+
+<script>
+// ═══════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════
+let deelnemers = [
+  { id:1, naam:'Sandra Hoogenbosch', functie:'Manager',    tarief:55, aanwezig:true },
+  { id:2, naam:'Miriam Otten',       functie:'Coördinator',tarief:38, aanwezig:true },
+  { id:3, naam:'Albert van Esveld',  functie:'Begeleider', tarief:28, aanwezig:true },
+  { id:4, naam:'ICT-beheerder',     functie:'ICT',        tarief:45, aanwezig:false },
+  { id:5, naam:'Extern adviseur',   functie:'Advies',     tarief:95, aanwezig:false },
+];
+let deelnemerIdTeller = 6;
+
+let agenda = [
+  { id:1, titel:'Opening & mededelingen',    gepland:5,  deelnemers:[1,2,3], status:'wacht', start:null, eind:null, vervallen:false },
+  { id:2, titel:'Roostertekort achterwacht', gepland:20, deelnemers:[1,2,3], status:'wacht', start:null, eind:null, vervallen:false },
+  { id:3, titel:'Digitale tools G5',         gepland:15, deelnemers:[1,2,3,4], status:'wacht', start:null, eind:null, vervallen:false },
+  { id:4, titel:'ICT-beveiliging & mail',    gepland:10, deelnemers:[1,2,4], status:'wacht', start:null, eind:null, vervallen:false },
+  { id:5, titel:'Personeelszaken',           gepland:10, deelnemers:[1,2], status:'wacht', start:null, eind:null, vervallen:false },
+  { id:6, titel:'Rondvraag / sluiting',      gepland:5,  deelnemers:[1,2,3], status:'wacht', start:null, eind:null, vervallen:false },
+];
+let agendaIdTeller = 7;
+
+let inloopStart = null;
+let vergaderingStart = null;
+let vergaderingEind = null;
+let uitloopStart = null;
+let timerInterval = null;
+let vergaderingStatus = 'wacht'; // wacht / inloop / bezig / klaar
+let huidigPuntId = null;
+
+// ═══════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════
+function render() {
+  renderDeelnemers();
+  renderAgenda();
+  renderVoorzitter();
+}
+
+function renderDeelnemers() {
+  const el = document.getElementById('deelnemers-lijst');
+  el.innerHTML = deelnemers.map(d => `
+    <div class="deelnemer-rij">
+      <input type="checkbox" ${d.aanwezig?'checked':''} onchange="toggleDeelnemer(${d.id},this.checked)">
+      <span class="deelnemer-naam">${d.naam}</span>
+      <span class="deelnemer-functie">${d.functie}</span>
+      <input type="number" class="deelnemer-tarief" value="${d.tarief}" min="0" step="0.50"
+        onchange="updateTarief(${d.id},this.value)" title="Uurtarief">
+      <span class="tarief-eenheid">€/u</span>
+      <button class="btn btn-sm btn-ghost" onclick="verwijderDeelnemer(${d.id})" title="Verwijder">×</button>
+    </div>
+  `).join('');
+}
+
+function renderAgenda() {
+  const el = document.getElementById('agenda-lijst');
+  el.innerHTML = agenda.map((p, idx) => {
+    const verlopen = p.start && p.eind ? Math.round((p.eind - p.start)/1000) :
+                     p.start && !p.eind ? Math.round((Date.now() - p.start)/1000) : 0;
+    const geplandSec = p.gepland * 60;
+    const over = verlopen > geplandSec;
+    const timerTxt = p.start ? secNaarMMSS(verlopen) : '--:--';
+    const kosten = berekenPuntKosten(p, verlopen);
+
+    const chipHtml = deelnemers.map(d => `
+      <div class="ap-deelnemer-chip ${p.deelnemers.includes(d.id)?'aan':''}"
+           onclick="togglePuntDeelnemer(${p.id},${d.id})">
+        <div class="chip-dot"></div>${d.naam.split(' ')[0]}
+      </div>
+    `).join('');
+
+    let cls = '';
+    if (p.status === 'bezig') cls = 'actief';
+    else if (p.status === 'klaar') cls = 'klaar';
+    if (p.vervallen) cls = 'vervallen';
+
+    return `
+      <div class="agenda-punt ${cls}" id="ap-${p.id}">
+        <div class="ap-header">
+          <span class="ap-nr">${idx+1}.</span>
+          <input class="ap-titel-input" value="${p.titel}"
+            onchange="updatePuntTitel(${p.id},this.value)" ${p.vervallen?'disabled':''}>
+          <div class="ap-gepland">
+            <input type="number" value="${p.gepland}" min="1" max="120"
+              onchange="updatePuntGepland(${p.id},this.value)" title="Geplande minuten">
+            <span>min</span>
+          </div>
+          <span class="ap-timer ${over&&p.start?'over':'ok'}">${timerTxt}</span>
+          <span class="ap-kosten">${p.start?'€ '+kosten.toFixed(2):''}</span>
+          <div class="ap-knoppen">
+            ${p.status==='wacht'&&!p.vervallen ? `<button class="btn btn-sm btn-groen" onclick="startPunt(${p.id})">▶ Start</button>` : ''}
+            ${p.status==='bezig' ? `<button class="btn btn-sm btn-rood" onclick="eindPunt(${p.id})">■ Eind</button>` : ''}
+            ${p.status==='klaar' ? `<span style="font-family:var(--mono);font-size:10px;color:var(--green)">✓ klaar</span>` : ''}
+            <button class="btn btn-sm btn-ghost" onclick="toggleVervallen(${p.id})"
+              title="${p.vervallen?'Heractiveren':'Vervallen verklaren'}">
+              ${p.vervallen?'↺':'✕'}
+            </button>
+          </div>
+        </div>
+        <div class="ap-body">
+          <div style="font-size:10px;color:var(--muted);font-family:var(--mono);margin-bottom:6px;">DEELNEMERS AGENDAPUNT</div>
+          <div class="ap-deelnemers">${chipHtml}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderVoorzitter() {
+  const nu = Date.now();
+  let totaalGepland = 0, totaalWerkelijk = 0, totaalResterend = 0;
+
+  const rijen = agenda.map((p, idx) => {
+    const geplandSec = p.gepland * 60;
+    totaalGepland += p.gepland;
+    let werkelijkSec = 0;
+    if (p.status === 'klaar' && p.eind) werkelijkSec = Math.round((p.eind - p.start)/1000);
+    else if (p.status === 'bezig' && p.start) werkelijkSec = Math.round((nu - p.start)/1000);
+    else if (p.status === 'wacht' && !p.vervallen) totaalResterend += p.gepland;
+
+    totaalWerkelijk += Math.round(werkelijkSec/60);
+
+    if (p.vervallen) return `
+      <div class="vz-rij" style="opacity:.4">
+        <span class="vz-naam">${idx+1}. ${p.titel}</span>
+        <span style="font-family:var(--mono);font-size:10px;color:rgba(247,245,240,.4)">vervallen</span>
+      </div>`;
+
+    const over = werkelijkSec > geplandSec && p.start;
+    const werkTxt = p.start ? secNaarMMSS(werkelijkSec) : '—';
+    return `
+      <div class="vz-rij">
+        <span class="vz-naam">${idx+1}. ${p.titel}</span>
+        <span class="vz-gepland">${p.gepland} min gepland</span>
+        <span class="vz-werkelijk ${over?'over':'ok'}">${werkTxt}</span>
+        <div class="vz-acties">
+          <button class="btn btn-sm btn-ghost" onclick="toggleVervallen(${p.id})" style="color:rgba(247,245,240,.5)">
+            ${p.vervallen?'↺ heractiveer':'✕ vervallen'}
+          </button>
+        </div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('vz-rijen').innerHTML = rijen;
+
+  // Prognose
+  const verbruiktMin = totaalWerkelijk;
+  const resterendMin = totaalResterend;
+  const prognoseTotaal = verbruiktMin + resterendMin;
+  const afwijking = prognoseTotaal - totaalGepland;
+  const eindTxt = vergaderingStart
+    ? tijdPlusMins(vergaderingStart, prognoseTotaal)
+    : '—';
+
+  const kleur = afwijking > 5 ? '#ff9980' : afwijking > 0 ? '#ffd080' : '#7fffc4';
+
+  document.getElementById('vz-prognose').innerHTML = `
+    <div class="prog-label">Prognose</div>
+    <div>Gepland totaal: <strong>${totaalGepland} min</strong></div>
+    <div>Verbruikt: <strong>${verbruiktMin} min</strong> &nbsp;|&nbsp; Resterend: <strong>${resterendMin} min</strong></div>
+    <div>Verwacht einde: <strong style="color:${kleur}">${eindTxt}</strong>
+      ${afwijking>0?`<span style="color:#ff9980"> (+${afwijking} min uitloop)</span>`:
+        afwijking<0?`<span style="color:#7fffc4"> (${afwijking} min voor op schema)</span>`:''}
+    </div>
+    <div style="margin-top:6px;font-size:10px;color:rgba(247,245,240,.4)">
+      Tip: vervallen verklaar punten om binnen de geplande tijd te blijven.
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════════
+//  KLOK & TELLERS
+// ═══════════════════════════════════════════
+function startInloop() {
+  inloopStart = Date.now();
+  vergaderingStatus = 'inloop';
+  setBadge('inloop', 'Inloop');
+  document.getElementById('inloop-klok').classList.add('actief');
+  if (!timerInterval) timerInterval = setInterval(tick, 500);
+  notif('Inloop gestart');
+}
+
+function tick() {
+  const nu = Date.now();
+
+  // Overkoepelende klok
+  if (inloopStart) {
+    document.getElementById('inloop-klok').textContent = secNaarHHMMSS(Math.round((nu-inloopStart)/1000));
+  }
+
+  // Vergaderingstijd
+  if (vergaderingStart && !vergaderingEind) {
+    const sec = Math.round((nu - vergaderingStart)/1000);
+    document.getElementById('teller-tijd').textContent = secNaarHHMMSS(sec);
+    document.getElementById('teller-tijd-sub').textContent = 'vergadering loopt';
+  }
+
+  // Kosten
+  const actieveDeelnemerIds = huidigPuntId
+    ? (agenda.find(p=>p.id===huidigPuntId)||{deelnemers:[]}).deelnemers
+    : deelnemers.filter(d=>d.aanwezig).map(d=>d.id);
+
+  const tarief = actieveDeelnemerIds.reduce((s,id) => {
+    const d = deelnemers.find(x=>x.id===id);
+    return s + (d ? d.tarief : 0);
+  }, 0) / 3600; // per seconde
+
+  if (vergaderingStart && !vergaderingEind) {
+    const sec = Math.round((nu - vergaderingStart)/1000);
+    const kosten = sec * tarief;
+    document.getElementById('teller-geld').textContent = '€ ' + kosten.toFixed(2);
+    document.getElementById('teller-geld-sub').textContent = actieveDeelnemerIds.length + ' deelnemers actief';
+  }
+
+  // Uitloop
+  if (vergaderingEind) {
+    const uitloopSec = Math.round((nu - vergaderingEind)/1000);
+    const uitloopEuro = uitloopSec * tarief;
+    document.getElementById('teller-uitloop').textContent = '+' + secNaarMMSS(uitloopSec);
+    document.getElementById('teller-uitloop-euro').textContent = '+ € ' + uitloopEuro.toFixed(2);
+    // Fade in
+    document.getElementById('uitloop-blok').classList.remove('verborgen');
+    // Langzaam uitfaden na 2 minuten
+    if (uitloopSec > 120) {
+      const opacity = Math.max(0, 1 - (uitloopSec - 120) / 180);
+      document.getElementById('uitloop-blok').style.opacity = opacity;
+    }
+  }
+
+  // Huidig punt timer
+  if (huidigPuntId) {
+    const p = agenda.find(x=>x.id===huidigPuntId);
+    if (p && p.start) {
+      renderAgendaPuntTimer(p, nu);
+    }
+  }
+
+  renderVoorzitter();
+}
+
+function renderAgendaPuntTimer(p, nu) {
+  const el = document.querySelector(`#ap-${p.id} .ap-timer`);
+  const elK = document.querySelector(`#ap-${p.id} .ap-kosten`);
+  if (!el) return;
+  const sec = Math.round((nu - p.start)/1000);
+  el.textContent = secNaarMMSS(sec);
+  el.className = 'ap-timer ' + (sec > p.gepland*60 ? 'over' : 'ok');
+  if (elK) elK.textContent = '€ ' + berekenPuntKosten(p, sec).toFixed(2);
+}
+
+// ═══════════════════════════════════════════
+//  AGENDA ACTIES
+// ═══════════════════════════════════════════
+function startPunt(id) {
+  // Sluit huidig punt als er een loopt
+  if (huidigPuntId && huidigPuntId !== id) {
+    eindPunt(huidigPuntId);
+  }
+
+  const p = agenda.find(x=>x.id===id);
+  if (!p || p.vervallen) return;
+
+  // Eerste punt = start vergadering
+  if (!vergaderingStart) {
+    vergaderingStart = Date.now();
+    vergaderingStatus = 'bezig';
+    setBadge('bezig', 'In vergadering');
+    if (!timerInterval) timerInterval = setInterval(tick, 500);
+  }
+
+  p.status = 'bezig';
+  p.start = Date.now();
+  huidigPuntId = id;
+  render();
+  notif('▶ ' + p.titel);
+}
+
+function eindPunt(id) {
+  const p = agenda.find(x=>x.id===id);
+  if (!p) return;
+  p.status = 'klaar';
+  p.eind = Date.now();
+  if (huidigPuntId === id) huidigPuntId = null;
+
+  // Laatste punt (niet-vervallen) = einde vergadering
+  const actieve = agenda.filter(x=>!x.vervallen && x.status !== 'klaar');
+  if (actieve.length === 0) {
+    vergaderingEind = Date.now();
+    vergaderingStatus = 'klaar';
+    setBadge('klaar', 'Gesloten');
+    uitloopStart = Date.now();
+  }
+
+  render();
+  notif('■ ' + p.titel + ' afgesloten');
+}
+
+function toggleVervallen(id) {
+  const p = agenda.find(x=>x.id===id);
+  if (!p) return;
+  p.vervallen = !p.vervallen;
+  if (p.vervallen && p.status === 'bezig') eindPunt(id);
+  render();
+}
+
+function togglePuntDeelnemer(puntId, deelnemerId) {
+  const p = agenda.find(x=>x.id===puntId);
+  if (!p) return;
+  const idx = p.deelnemers.indexOf(deelnemerId);
+  if (idx === -1) p.deelnemers.push(deelnemerId);
+  else p.deelnemers.splice(idx, 1);
+  render();
+}
+
+function updatePuntTitel(id, val) {
+  const p = agenda.find(x=>x.id===id);
+  if (p) p.titel = val;
+  renderVoorzitter();
+}
+
+function updatePuntGepland(id, val) {
+  const p = agenda.find(x=>x.id===id);
+  if (p) p.gepland = parseInt(val)||5;
+  renderVoorzitter();
+}
+
+function voegAgendaPuntToe() {
+  const inp = document.getElementById('nieuw-punt');
+  const titel = inp.value.trim();
+  if (!titel) return;
+  agenda.push({
+    id: agendaIdTeller++,
+    titel, gepland: 10,
+    deelnemers: deelnemers.filter(d=>d.aanwezig).map(d=>d.id),
+    status: 'wacht', start: null, eind: null, vervallen: false
+  });
+  inp.value = '';
+  render();
+}
+
+// ═══════════════════════════════════════════
+//  DEELNEMERS
+// ═══════════════════════════════════════════
+function toggleDeelnemer(id, aan) {
+  const d = deelnemers.find(x=>x.id===id);
+  if (d) d.aanwezig = aan;
+  render();
+}
+
+function updateTarief(id, val) {
+  const d = deelnemers.find(x=>x.id===id);
+  if (d) d.tarief = parseFloat(val)||0;
+}
+
+function verwijderDeelnemer(id) {
+  deelnemers = deelnemers.filter(x=>x.id!==id);
+  agenda.forEach(p => { p.deelnemers = p.deelnemers.filter(x=>x!==id); });
+  render();
+}
+
+function voegDeelnemerToe() {
+  const naam = document.getElementById('nieuw-naam').value.trim();
+  const functie = document.getElementById('nieuw-functie').value.trim() || '—';
+  const tarief = parseFloat(document.getElementById('nieuw-tarief').value) || 30;
+  if (!naam) return;
+  deelnemers.push({ id: deelnemerIdTeller++, naam, functie, tarief, aanwezig: true });
+  document.getElementById('nieuw-naam').value = '';
+  document.getElementById('nieuw-functie').value = '';
+  document.getElementById('nieuw-tarief').value = '';
+  render();
+}
+
+function alleAanvinken(aan) {
+  deelnemers.forEach(d => d.aanwezig = aan);
+  render();
+}
+
+// ═══════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════
+function berekenPuntKosten(p, verlopen) {
+  const tarief = p.deelnemers.reduce((s, id) => {
+    const d = deelnemers.find(x=>x.id===id);
+    return s + (d ? d.tarief : 0);
+  }, 0) / 3600;
+  return verlopen * tarief;
+}
+
+function secNaarHHMMSS(sec) {
+  const h = Math.floor(sec/3600);
+  const m = Math.floor((sec%3600)/60);
+  const s = sec%60;
+  return `${pad(h)}:${pad(m)}:${pad(s)}`;
+}
+
+function secNaarMMSS(sec) {
+  const m = Math.floor(sec/60);
+  const s = sec%60;
+  return `${pad(m)}:${pad(s)}`;
+}
+
+function pad(n) { return String(n).padStart(2,'0'); }
+
+function tijdPlusMins(start, mins) {
+  const d = new Date(start + mins * 60000);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function setBadge(cls, txt) {
+  const el = document.getElementById('status-badge');
+  el.className = 'status-badge ' + cls;
+  el.textContent = txt;
+}
+
+function notif(txt) {
+  const n = document.getElementById('notif');
+  n.textContent = txt;
+  n.classList.add('show');
+  clearTimeout(n._t);
+  n._t = setTimeout(() => n.classList.remove('show'), 2000);
+}
+
+function resetAlles() {
+  if (!confirm('Alles resetten?')) return;
+  inloopStart = null;
+  vergaderingStart = null;
+  vergaderingEind = null;
+  uitloopStart = null;
+  huidigPuntId = null;
+  vergaderingStatus = 'wacht';
+  clearInterval(timerInterval);
+  timerInterval = null;
+  agenda.forEach(p => { p.status='wacht'; p.start=null; p.eind=null; p.vervallen=false; });
+  document.getElementById('teller-tijd').textContent = '00:00:00';
+  document.getElementById('teller-geld').textContent = '€ 0,00';
+  document.getElementById('inloop-klok').textContent = '--:--:--';
+  document.getElementById('inloop-klok').classList.remove('actief');
+  document.getElementById('uitloop-blok').classList.add('verborgen');
+  setBadge('wacht','Wacht');
+  render();
+}
+
+// ═══════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════
+render();
+
+// Enter op nieuw agendapunt
+document.getElementById('nieuw-punt').addEventListener('keydown', e => {
+  if (e.key === 'Enter') voegAgendaPuntToe();
+});
+document.getElementById('nieuw-naam').addEventListener('keydown', e => {
+  if (e.key === 'Enter') voegDeelnemerToe();
+});
+</script>
+</body>
+</html>
